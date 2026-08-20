@@ -1,0 +1,26 @@
+{
+  "source_path": "D:\\new_tdx64\\PYPlugins\\user\\tqcenter.py",
+  "snapshot_path": "reference/tqcenter/1.0.16/tqcenter.py",
+  "source_version": "1.0.16",
+  "source_date": "2026-07-24",
+  "sha256": "db98c64bf7e5ecf082c96dae20256fba61d938443e864c624bacb321f118cf1a",
+  "public_method_count": 73,
+  "dll_exports": [
+    "InitConnect",
+    "CloseConnect",
+    "GetTdxDataStr",
+    "GetProDataInStr",
+    "SetMsgToMain",
+    "TdxFuncMain",
+    "GetOrderStr",
+    "SubscribeGPData",
+    "Register_DataTransferFunc"
+  ],
+  "dedicated_l2_api": false,
+  "known_supplier_issues": [
+    "subscribe_quote references undefined encoded variables in the Python source",
+    "get_zdt_data returned malformed codes and zero values in the measured environment",
+    "the trading calendar has confirmed historical gaps",
+    "share-capital history has no announcement or revision provenance"
+  ]
+}

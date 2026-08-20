@@ -1,0 +1,11 @@
+* text=auto
+*.go text eol=lf
+*.mod text eol=lf
+*.sum text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.ps1 text eol=lf
+
+# Preserve the supplier snapshot byte-for-byte so its locked SHA-256 remains
+# stable across Windows and Unix checkouts.
+reference/tqcenter/** -text
