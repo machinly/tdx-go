@@ -2,6 +2,7 @@ package tdx
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -288,11 +289,34 @@ func (client *Client) runFormulaBatch(ctx context.Context, capability Capability
 		"xsflag": request.XSFlag, "return_count": returnCount, "return_date": request.ReturnDate,
 		"stock_list": instrumentStrings(request.Instruments), "stock_period": string(request.Period),
 		"start_time": start, "end_time": end, "count": count, "dividend_type": request.Adjustment,
-	}, "19")
+	})
 	if err != nil {
 		return nil, err
 	}
-	return valueRaw(response), nil
+	return formulaBatchRaw(response)
+}
+
+// formulaBatchRaw accepts both response shapes observed from TdxFuncMain.
+// Most tqcenter calls wrap their result in Value, while formula_process_mul
+// returns each requested instrument directly beside ErrorId.
+func formulaBatchRaw(response Response) (RawValue, error) {
+	if !RawValue(response.Value).IsNull() {
+		return valueRaw(response), nil
+	}
+	result := make(map[string]json.RawMessage, len(response.Fields))
+	for key, value := range response.Fields {
+		switch key {
+		case "ErrorId", "Error", "Msg", "Value":
+			continue
+		default:
+			result[key] = append(json.RawMessage(nil), value...)
+		}
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return nil, fmt.Errorf("encode flattened TDX formula batch response: %w", err)
+	}
+	return RawValue(encoded), nil
 }
 
 func (client *Client) Formulas(ctx context.Context, formulaType FormulaType) (RawValue, error) {

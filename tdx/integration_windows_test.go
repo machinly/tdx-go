@@ -37,6 +37,53 @@ func realClient(t *testing.T) *Client {
 	return client
 }
 
+func TestRealFormulaBatchResults(t *testing.T) {
+	client := realClient(t)
+	for _, formula := range []struct{ name, arguments string }{
+		{"MACD", "12,26,9"}, {"市盈率", ""}, {"市净率", ""},
+	} {
+		t.Run(formula.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			instruments := []Instrument{"000001.SZ", "600519.SH"}
+			value, err := client.RunIndicatorBatch(ctx, FormulaBatchRequest{
+				Name: formula.name, Arguments: formula.arguments, Instruments: instruments,
+				Period: PeriodDay, Count: 20, ReturnCount: 3, ReturnDate: true, XSFlag: -1,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var results map[Instrument]map[string][]struct {
+				Date  string  `json:"Date"`
+				Value Decimal `json:"Value"`
+			}
+			if err := json.Unmarshal(value, &results); err != nil {
+				t.Fatalf("decode formula result: %v; result=%s", err, value)
+			}
+			if len(results) != len(instruments) {
+				t.Fatalf("got %d instruments, want %d: %s", len(results), len(instruments), value)
+			}
+			for _, instrument := range instruments {
+				outputs := results[instrument]
+				if len(outputs) == 0 {
+					t.Fatalf("missing outputs for %s: %s", instrument, value)
+				}
+				for output, points := range outputs {
+					if len(points) != 3 {
+						t.Fatalf("%s/%s has %d points, want 3", instrument, output, len(points))
+					}
+					for _, point := range points {
+						if point.Date == "" || !point.Value.Valid {
+							t.Fatalf("%s/%s invalid point: %+v", instrument, output, point)
+						}
+					}
+					t.Logf("%s/%s: %d dated numeric points, last date=%s", instrument, output, len(points), points[len(points)-1].Date)
+				}
+			}
+		})
+	}
+}
+
 func TestRealFourWorkerReadConcurrencyAndFormulaMetadata(t *testing.T) {
 	client := realClient(t)
 	stats := client.Stats()

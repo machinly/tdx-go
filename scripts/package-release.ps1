@@ -8,6 +8,10 @@ param(
     [ValidatePattern('^[0-9]+\.[0-9]+$')]
     [string]$TDXVersion,
 
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')]
+    [string]$TQCenterVersion,
+
     [string]$OutputDirectory = 'dist'
 )
 
@@ -39,7 +43,7 @@ $payloadRoot = Join-Path $releaseRoot $releaseName
 $zipPath = Join-Path $releaseRoot "$releaseName.zip"
 $externalManifestPath = Join-Path $releaseRoot "$releaseName-manifest.json"
 $checksumsPath = Join-Path $releaseRoot 'SHA256SUMS'
-$tqcenterSnapshot = Join-Path $repoRoot "reference\tqcenter\$sdkVersion\tqcenter.py"
+$tqcenterSnapshot = Join-Path $repoRoot "reference\tqcenter\$TQCenterVersion\tqcenter.py"
 
 $oldGOOS = $env:GOOS
 $oldGOARCH = $env:GOARCH
@@ -100,7 +104,7 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw 'The packaged worker did not report its version'
     }
-    $expectedVersion = "tdx-worker $sdkVersion (TDX V$TDXVersion, tqcenter $sdkVersion)"
+    $expectedVersion = "tdx-worker $sdkVersion (TDX V$TDXVersion, tqcenter $TQCenterVersion)"
     if ($actualVersion -ne $expectedVersion) {
         throw "Worker version mismatch: got '$actualVersion', want '$expectedVersion'"
     }
@@ -122,8 +126,8 @@ try {
         sdk_version = $sdkVersion
         compatibility = [ordered]@{
             tdx_terminal = $TDXVersion
-            tqcenter = $sdkVersion
-            tqcenter_snapshot = "reference/tqcenter/$sdkVersion/tqcenter.py"
+            tqcenter = $TQCenterVersion
+            tqcenter_snapshot = "reference/tqcenter/$TQCenterVersion/tqcenter.py"
             tqcenter_sha256 = $snapshotHash
             tqcenter_size = $snapshotItem.Length
             dll_abi_python_version = 314

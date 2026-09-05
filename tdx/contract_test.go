@@ -94,6 +94,8 @@ func successResponse(invocation nativeInvocation) (json.RawMessage, error) {
 		return json.RawMessage(`{"ErrorId":"0","Value":{"LimitUp":"10"}}`), nil
 	case CapabilityStockAccount:
 		return json.RawMessage(`{"ErrorId":"0","Value":"7"}`), nil
+	case CapabilityRunFormulaBatch, CapabilityRunSelectorBatch, CapabilityRunIndicatorBatch, CapabilityRunExpertBatch:
+		return json.RawMessage(`{"ErrorId":"0","600519.SH":{"OUTPUT2":[{"Date":"20260820","Value":"1"}]}}`), nil
 	default:
 		return json.RawMessage(`{"ErrorId":"0","Value":{}}`), nil
 	}

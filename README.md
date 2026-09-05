@@ -8,22 +8,22 @@
 
 | 项目 | 当前发布 |
 | --- | --- |
-| Go 模块与 worker | `v1.0.16` |
+| Go 模块与 worker | `v1.0.17` |
 | 对照源 | `tqcenter.py 1.0.16`（2026-07-24） |
 | 对照源 SHA-256 | `db98c64bf7e5ecf082c96dae20256fba61d938443e864c624bacb321f118cf1a` |
 | 实测通达信终端 | V7.73 |
 | DLL/worker 目标 | Windows amd64，ABI Python version `314` |
 
-发布版本严格跟随 `tqcenter.py` 的版本；通达信终端版本作为兼容性事实单独记录。仓库保留了未经修改的供应商源文件快照：
+Go 模块与 worker 使用独立的语义版本；Go 修复可以增加补丁版本，不表示供应商发布了同名版本。`tdx.Version` 标识 SDK/worker，`tdx.TQCenterVersion` 和 `tdx.TQCenterSHA256` 单独锁定供应商兼容依据，通达信终端版本也单独记录。调用方应分别核验这些字段，不再要求 SDK 版本等于 tqcenter 版本。仓库保留了未经修改的供应商源文件快照：
 `reference/tqcenter/1.0.16/tqcenter.py`。测试会重新计算该文件哈希，防止接口依据在不知情的情况下漂移。快照只用于溯源和差异审查，Go 运行时不会导入或执行它。
 
 安装 Go 模块：
 
 ```powershell
-go get github.com/machinly/tdx-go@v1.0.16
+go get github.com/machinly/tdx-go@v1.0.17
 ```
 
-Windows worker 可以从 [GitHub Release](https://github.com/machinly/tdx-go/releases/tag/v1.0.16) 下载。发布压缩包包含 `tdx-worker.exe`、README、变更记录和带 Git commit/tree 的 manifest；旁附 `SHA256SUMS`。压缩包不包含 `TPythClient.dll`、账户配置或其他通达信私有运行文件，DLL 仍从本机通达信安装目录加载。
+Windows worker 可以从 [GitHub Release](https://github.com/machinly/tdx-go/releases/tag/v1.0.17) 下载。发布压缩包包含 `tdx-worker.exe`、README、变更记录和带 Git commit/tree 的 manifest；旁附 `SHA256SUMS`。压缩包不包含 `TPythClient.dll`、账户配置或其他通达信私有运行文件，DLL 仍从本机通达信安装目录加载。
 
 ## 连接模型
 
@@ -134,6 +134,8 @@ indicators, err := client.Formulas(ctx, tdx.FormulaIndicator)
 macd, err := client.FormulaInfo(ctx, tdx.FormulaIndicator, "MACD")
 ```
 
+四个批量公式入口 `RunFormulaBatch`、`RunIndicatorBatch`、`RunSelectorBatch`、`RunExpertBatch` 同时支持 `Value` 包装和股票对象直接位于 `ErrorId` 同级的结果，返回去掉控制字段后的公式数据。`ErrorId=19` 始终返回 `VendorError`，即使附带部分数据也不作为成功结果交付。
+
 当前机器实测的目录数量是技术指标 241、条件选股 121、专家系统 15。`FormulaLatestFinancial`、`FormulaRealtimeSelection`、`FormulaLogicalSelection` 已按供应商类型号 3、4、5 暴露，但应以目标机器上的实际授权和返回为准。
 
 公式执行序列必须使用同一个 `Session`：
@@ -189,6 +191,8 @@ $env:TDX_GO_WORKER = "D:\Workspace\tdx-go\bin\tdx-worker.exe"
 go test ./tdx -run TestReal -count=1 -v
 ```
 
+仅验证本次批量公式修复可运行 `go test ./tdx -run '^TestRealFormulaBatchResults$' -count=1 -v`。该测试只调用 MACD、市盈率、市净率，对两只股票各读取最近 20 根日线并检查 3 个返回点；目标客户端需要具备这些公式。连接初始化、公式结果和连接关闭均必须成功，整项测试才算通过。
+
 有副作用的真实测试使用独立开关，普通测试和只读真实测试都不会隐式启用它们：
 
 ```powershell
@@ -208,10 +212,10 @@ go test ./tdx -run TestRealReversibleClientActions -count=1 -v
 正式分发包只从干净、已提交的源码生成。脚本会先执行 Windows amd64 全量测试，再构建 worker、核对版本输出、记录源码 commit/tree 和逐文件哈希，且不会覆盖同名既有输出：
 
 ```powershell
-pwsh .\scripts\package-release.ps1 -Version v1.0.16 -TDXVersion 7.73
+pwsh .\scripts\package-release.ps1 -Version v1.0.17 -TDXVersion 7.73 -TQCenterVersion 1.0.16
 ```
 
-产物位于 `dist/tdx-go-v1.0.16-windows-amd64/`。GitHub 自动生成的源码归档会包含版本化的 `tqcenter.py` 参考快照；Windows 二进制压缩包保持无 Python 运行时依赖。
+产物位于 `dist/tdx-go-v1.0.17-windows-amd64/`。GitHub 自动生成的源码归档会包含版本化的 `tqcenter.py` 参考快照；Windows 二进制压缩包保持无 Python 运行时依赖。
 
 ## 已知供应商边界
 

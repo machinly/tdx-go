@@ -8,9 +8,8 @@
 package tdx
 
 const (
-	// Version is the tdx-go SDK version and follows the translated tqcenter.py
-	// source version.
-	Version = "1.0.16"
+	// Version is the independently versioned tdx-go SDK and worker release.
+	Version = "1.0.17"
 	// TDXTerminalVersion is the TongDaXin terminal release against which this
 	// package and the standalone worker were validated.
 	TDXTerminalVersion = "7.73"

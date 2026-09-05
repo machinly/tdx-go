@@ -1,6 +1,22 @@
 # Changelog
 
-The tdx-go release version follows the translated `tqcenter.py` version.
+The Go SDK and worker use independent semantic versions. Supplier compatibility
+is recorded separately in `TQCenterVersion` and `TQCenterSHA256`.
+
+## v1.0.17 - 2026-09-05
+
+Compatible with the unchanged `tqcenter.py 1.0.16` snapshot and TongDaXin V7.73.
+There is no tqcenter 1.0.17 snapshot in this release.
+
+- Preserve batch formula results when `TdxFuncMain` returns instrument objects
+  beside `ErrorId`; continue supporting results wrapped in `Value`.
+- Exclude envelope fields, including `Value: null`, from flattened results and
+  preserve numeric strings and nested values without conversion.
+- Return `VendorError` for batch `ErrorId=19`, even when partial data is present;
+  callers must handle the error instead of accepting an incomplete result.
+- Decouple SDK/worker versioning from supplier compatibility in documentation,
+  tests, worker version checks, snapshot paths, and release manifests. Packaging
+  now requires an explicit `-TQCenterVersion` argument.
 
 ## v1.0.16 - 2026-08-20
 
