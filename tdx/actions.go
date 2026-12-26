@@ -32,15 +32,20 @@ type WarningRequest struct {
 }
 
 func (client *Client) SendWarning(ctx context.Context, request WarningRequest) (Response, error) {
+	return client.SendWarningWithTimeStrings(ctx, request, nil)
+}
+
+// SendWarningWithTimeStrings preserves native date-only or compact timestamp
+// strings. A nil list uses the standard conversion of request.Times.
+func (client *Client) SendWarningWithTimeStrings(ctx context.Context, request WarningRequest, times []string) (Response, error) {
 	if request.Count <= 0 {
 		return Response{}, &ValidationError{Field: "count", Message: "must be greater than zero"}
 	}
 	if err := validateInstruments("instruments", request.Instruments); err != nil {
 		return Response{}, err
 	}
-	times := make([]string, len(request.Times))
-	for index, value := range request.Times {
-		times[index] = formatTDXTime(value)
+	if times == nil {
+		times = actionTimeStrings(request.Times)
 	}
 	return client.invoke(ctx, CapabilitySendWarning, map[string]any{
 		"type": 4, "stock_list": instrumentStrings(request.Instruments), "time_list": times,
@@ -58,15 +63,28 @@ type BacktestDataRequest struct {
 }
 
 func (client *Client) SendBacktestData(ctx context.Context, request BacktestDataRequest) (Response, error) {
+	return client.SendBacktestDataWithTimeStrings(ctx, request, nil)
+}
+
+func actionTimeStrings(values []time.Time) []string {
+	times := make([]string, len(values))
+	for i, value := range values {
+		times[i] = formatTDXTime(value)
+	}
+	return times
+}
+
+// SendBacktestDataWithTimeStrings preserves the caller's exact native time
+// labels. A nil list uses the standard conversion of request.Times.
+func (client *Client) SendBacktestDataWithTimeStrings(ctx context.Context, request BacktestDataRequest, times []string) (Response, error) {
 	if err := validateNonEmpty("instrument", string(request.Instrument)); err != nil {
 		return Response{}, err
 	}
 	if request.Count <= 0 {
 		return Response{}, &ValidationError{Field: "count", Message: "must be greater than zero"}
 	}
-	times := make([]string, len(request.Times))
-	for index, value := range request.Times {
-		times[index] = formatTDXTime(value)
+	if times == nil {
+		times = actionTimeStrings(request.Times)
 	}
 	return client.invoke(ctx, CapabilitySendBacktestData, map[string]any{
 		"type": 5, "stock_code": string(request.Instrument), "time_list": times, "data_list": request.Data, "count": request.Count,
@@ -79,6 +97,17 @@ func (client *Client) UpdateUserSector(ctx context.Context, code string, instrum
 	}
 	return client.invoke(ctx, CapabilitySendUserBlock, map[string]any{
 		"type": 1, "block_code": code, "stock_list": instrumentStrings(instruments), "show": boolInt(show),
+	})
+}
+
+// UpdateTemporarySector targets only the unnamed temporary selection.
+// Named user sectors continue to require an explicit, non-empty code.
+func (client *Client) UpdateTemporarySector(ctx context.Context, instruments []Instrument, show bool) (Response, error) {
+	if err := validateInstruments("instruments", instruments); err != nil {
+		return Response{}, err
+	}
+	return client.invoke(ctx, CapabilitySendUserBlock, map[string]any{
+		"type": 1, "block_code": "", "stock_list": instrumentStrings(instruments), "show": boolInt(show),
 	})
 }
 

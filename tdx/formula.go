@@ -114,6 +114,12 @@ type FormulaSetDataInfoRequest struct {
 }
 
 func (session *Session) FormulaSetDataInfo(ctx context.Context, request FormulaSetDataInfoRequest) (Response, error) {
+	return session.FormulaSetDataInfoWithTimeStrings(ctx, request, formatTDXTime(request.Start), formatTDXTime(request.End))
+}
+
+// FormulaSetDataInfoWithTimeStrings preserves the native count-mode date
+// spelling. The explicit strings supersede Start and End on the typed request.
+func (session *Session) FormulaSetDataInfoWithTimeStrings(ctx context.Context, request FormulaSetDataInfoRequest, start, end string) (Response, error) {
 	if err := validateNonEmpty("instrument", string(request.Instrument)); err != nil {
 		return Response{}, err
 	}
@@ -124,7 +130,6 @@ func (session *Session) FormulaSetDataInfo(ctx context.Context, request FormulaS
 		return Response{}, &ValidationError{Field: "count", Message: "must not exceed 24000"}
 	}
 	count := request.Count
-	start, end := formatTDXTime(request.Start), formatTDXTime(request.End)
 	if count == 0 {
 		if start == "" && end == "" {
 			count = -1
@@ -155,24 +160,30 @@ type RunFormulaRequest struct {
 }
 
 func (session *Session) RunFormula(ctx context.Context, request RunFormulaRequest) (RawValue, error) {
-	if request.Type < FormulaIndicator || request.Type > FormulaExpert {
-		return nil, &ValidationError{Field: "type", Message: "formula execution type must be 0, 1, or 2"}
-	}
-	if err := validateNonEmpty("name", request.Name); err != nil {
-		return nil, err
-	}
-	arguments, err := parseFormulaArguments(request.Arguments)
-	if err != nil {
-		return nil, err
-	}
-	response, err := session.invoke(ctx, CapabilityRunFormula, map[string]any{
-		"type": 3, "formula_type": int(request.Type), "formula_name": request.Name,
-		"formula_arg": arguments, "xsflag": request.XSFlag,
-	})
+	response, err := session.RunFormulaRaw(ctx, request)
 	if err != nil {
 		return nil, err
 	}
 	return valueRaw(response), nil
+}
+
+// RunFormulaRaw preserves the complete native formula envelope, including
+// result sets returned in Data or alongside Value. It uses this session's lease.
+func (session *Session) RunFormulaRaw(ctx context.Context, request RunFormulaRequest) (Response, error) {
+	if request.Type < FormulaIndicator || request.Type > FormulaExpert {
+		return Response{}, &ValidationError{Field: "type", Message: "formula execution type must be 0, 1, or 2"}
+	}
+	if err := validateNonEmpty("name", request.Name); err != nil {
+		return Response{}, err
+	}
+	arguments, err := parseFormulaArguments(request.Arguments)
+	if err != nil {
+		return Response{}, err
+	}
+	return session.invoke(ctx, CapabilityRunFormula, map[string]any{
+		"type": 3, "formula_type": int(request.Type), "formula_name": request.Name,
+		"formula_arg": arguments, "xsflag": request.XSFlag,
+	})
 }
 func (session *Session) RunIndicator(ctx context.Context, name, arguments string, xsFlag int) (RawValue, error) {
 	return session.runFormulaAlias(ctx, CapabilityRunIndicator, FormulaIndicator, name, arguments, xsFlag)
@@ -250,21 +261,35 @@ func (client *Client) RunExpertBatch(ctx context.Context, request FormulaBatchRe
 	return client.runFormulaBatch(ctx, CapabilityRunExpertBatch, request)
 }
 func (client *Client) runFormulaBatch(ctx context.Context, capability CapabilityID, request FormulaBatchRequest) (RawValue, error) {
+	response, err := client.invokeFormulaBatch(ctx, capability, request)
+	if err != nil {
+		return nil, err
+	}
+	return formulaBatchRaw(response)
+}
+
+// RunSelectorBatchRaw preserves the native result order and envelope for
+// consumers that need to distinguish flattened and Value-wrapped data.
+func (client *Client) RunSelectorBatchRaw(ctx context.Context, request FormulaBatchRequest) (Response, error) {
+	request.Type = FormulaSelector
+	return client.invokeFormulaBatch(ctx, CapabilityRunSelectorBatch, request)
+}
+func (client *Client) invokeFormulaBatch(ctx context.Context, capability CapabilityID, request FormulaBatchRequest) (Response, error) {
 	if request.Type < FormulaIndicator || request.Type > FormulaExpert {
-		return nil, &ValidationError{Field: "type", Message: "must be 0, 1, or 2"}
+		return Response{}, &ValidationError{Field: "type", Message: "must be 0, 1, or 2"}
 	}
 	if err := validateNonEmpty("name", request.Name); err != nil {
-		return nil, err
+		return Response{}, err
 	}
 	if err := validateInstruments("instruments", request.Instruments); err != nil {
-		return nil, err
+		return Response{}, err
 	}
 	if request.Period == "" {
 		request.Period = PeriodDay
 	}
 	arguments, err := parseFormulaArguments(request.Arguments)
 	if err != nil {
-		return nil, err
+		return Response{}, err
 	}
 	count := request.Count
 	start, end := "", ""
@@ -282,18 +307,14 @@ func (client *Client) runFormulaBatch(ctx context.Context, capability Capability
 		returnCount = 1
 	}
 	if returnCount < 0 {
-		return nil, &ValidationError{Field: "returnCount", Message: "must not be negative"}
+		return Response{}, &ValidationError{Field: "returnCount", Message: "must not be negative"}
 	}
-	response, err := client.invoke(ctx, capability, map[string]any{
+	return client.invoke(ctx, capability, map[string]any{
 		"type": 4, "formula_name": request.Name, "formula_arg": arguments, "formula_type": int(request.Type),
 		"xsflag": request.XSFlag, "return_count": returnCount, "return_date": request.ReturnDate,
 		"stock_list": instrumentStrings(request.Instruments), "stock_period": string(request.Period),
 		"start_time": start, "end_time": end, "count": count, "dividend_type": request.Adjustment,
 	})
-	if err != nil {
-		return nil, err
-	}
-	return formulaBatchRaw(response)
 }
 
 // formulaBatchRaw accepts both response shapes observed from TdxFuncMain.

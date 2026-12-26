@@ -108,6 +108,10 @@ func invokeAllPages(export string, request json.RawMessage, runID int32, callOnc
 	if err != nil {
 		return nil, err
 	}
+	// Formula selection order is significant. Keep the validated native
+	// document, including across transport pages, before map re-encoding.
+	orderedFormula := export == "TdxFuncMain" && intNumber(requestObject["type"], -1) == 4
+	var formulaBody json.RawMessage
 	callRPC := func(object map[string]any) (map[string]any, error) {
 		payload, err := json.Marshal(object)
 		if err != nil {
@@ -123,6 +127,9 @@ func invokeAllPages(export string, request json.RawMessage, runID int32, callOnc
 		}
 		paged, _ := firstObject["TPythPaged"].(bool)
 		if !paged {
+			if orderedFormula {
+				formulaBody = first
+			}
 			return firstObject, nil
 		}
 		token, _ := firstObject["page_token"].(string)
@@ -148,7 +155,11 @@ func invokeAllPages(export string, request json.RawMessage, runID int32, callOnc
 			}
 			chunks = append(chunks, stringNumber(pageObject["page_data"]))
 		}
-		return decodeObject([]byte(joinStrings(chunks)))
+		body := []byte(joinStrings(chunks))
+		if orderedFormula {
+			formulaBody = body
+		}
+		return decodeObject(body)
 	}
 
 	if export == "GetTdxDataStr" && intNumber(requestObject["type"], -1) == 1 {
@@ -237,6 +248,9 @@ func invokeAllPages(export string, request json.RawMessage, runID int32, callOnc
 	response, err := callRPC(requestObject)
 	if err != nil {
 		return nil, err
+	}
+	if orderedFormula {
+		return formulaBody, nil
 	}
 	return json.Marshal(response)
 }

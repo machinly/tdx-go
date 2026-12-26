@@ -152,6 +152,40 @@ func TestOpenStartsFourIndependentWorkersAndRunsOverlappingCalls(t *testing.T) {
 	}
 }
 
+func TestOneShotWorkerNeverReplacesCrashedProcess(t *testing.T) {
+	cfg := helperPoolConfig(t)
+	cfg.PoolSize, cfg.MinReady = 1, 1
+	cfg.DisableWorkerRepair()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	client, e := Open(ctx, cfg)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer client.Close(context.Background())
+	pool := client.backend.(*processPool)
+	if ready := client.Stats().Ready; ready != 1 {
+		t.Fatal(ready)
+	}
+	lease, e := pool.Acquire(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = lease.Invoke(ctx, nativeInvocation{Capability: CapabilityStockInfo, Export: "echo", Payload: json.RawMessage(`{"crash":true}`), TimeoutMS: 1000}); e == nil {
+		t.Fatal("expected injected fault")
+	}
+	lease.Release()
+	pool.repairWG.Wait()
+	stats := client.Stats()
+	slot := pool.slots[0]
+	slot.mu.RLock()
+	defer slot.mu.RUnlock()
+	if stats.Ready != 0 || slot.generation != 1 || slot.repairing || slot.worker != nil {
+		t.Fatalf("unexpected replacement: %+v generation=%d", stats, slot.generation)
+	}
+	t.Log("injected exit 93, ready 1 -> 0, generation 1, no repair scheduled")
+}
+
 func TestPoolQueueBoundCrashIsolationGenerationFenceAndRepair(t *testing.T) {
 	client, err := Open(context.Background(), helperPoolConfig(t))
 	if err != nil {

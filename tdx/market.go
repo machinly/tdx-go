@@ -33,13 +33,23 @@ type MarketData struct {
 }
 
 func (client *Client) MarketData(ctx context.Context, request MarketDataRequest) (MarketData, error) {
+	return client.marketData(ctx, request, request.Period)
+}
+
+// MarketDataWithNativePeriod accepts the vendor's case-insensitive period
+// vocabulary and preserves the original spelling in the wire request.
+func (client *Client) MarketDataWithNativePeriod(ctx context.Context, request MarketDataRequest) (MarketData, error) {
+	return client.marketData(ctx, request, Period(strings.ToLower(string(request.Period))))
+}
+
+func (client *Client) marketData(ctx context.Context, request MarketDataRequest, validatedPeriod Period) (MarketData, error) {
 	if err := validateInstruments("instruments", request.Instruments); err != nil {
 		return MarketData{}, err
 	}
 	if request.Period == "" {
 		return MarketData{}, &ValidationError{Field: "period", Message: "must not be empty"}
 	}
-	if !validPeriod(request.Period) {
+	if !validPeriod(validatedPeriod) {
 		return MarketData{}, &ValidationError{Field: "period", Message: fmt.Sprintf("unsupported period %q", request.Period)}
 	}
 	adjustment := request.Adjustment

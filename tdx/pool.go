@@ -298,6 +298,9 @@ func (lease *poolLease) Release() {
 }
 
 func (pool *processPool) scheduleRepair(slot *poolSlot) {
+	if pool.config.disableRepair {
+		return
+	}
 	slot.mu.Lock()
 	if slot.repairing || pool.closed.Load() {
 		slot.mu.Unlock()

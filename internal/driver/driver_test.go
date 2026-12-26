@@ -42,6 +42,24 @@ func TestInvokeAllPagesJoinsTransportPages(t *testing.T) {
 	}
 }
 
+func TestBatchFormulaPreservesNativeOrder(t *testing.T) {
+	for _, paged := range []bool{false, true} {
+		want := `{"ErrorId":"19","600519.SH":{"A":1},"000001.SZ":{"A":2}}`
+		i := 0
+		got, e := invokeAllPages("TdxFuncMain", json.RawMessage(`{"id":7,"type":4}`), 7, func(p json.RawMessage) (json.RawMessage, error) {
+			if !paged {
+				return []byte(want), nil
+			}
+			chunk := []string{want[:16], want[16:]}[i]
+			i++
+			return json.Marshal(map[string]any{"TPythPaged": true, "page_token": "test", "total_pages": 2, "page_data": chunk})
+		})
+		if e != nil || string(got) != want {
+			t.Fatal(e, string(got))
+		}
+	}
+}
+
 func TestInvokeAllPagesMergesKlineStockCursor(t *testing.T) {
 	t.Parallel()
 	call := func(payload json.RawMessage) (json.RawMessage, error) {

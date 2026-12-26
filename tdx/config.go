@@ -36,9 +36,14 @@ type Config struct {
 	Safety           SafetyPolicy
 	Logger           *slog.Logger
 
-	workerArgs []string
-	workerEnv  []string
+	workerArgs    []string
+	workerEnv     []string
+	disableRepair bool
 }
+
+// DisableWorkerRepair prevents every worker replacement after the initial
+// startup attempt. Call before Open when the connection budget is one-shot.
+func (config *Config) DisableWorkerRepair() { config.disableRepair = true }
 
 type RestartPolicy struct {
 	InitialBackoff time.Duration
